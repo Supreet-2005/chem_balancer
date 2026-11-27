@@ -1,4 +1,5 @@
 """Streamlit UI (single file).  Run from project root:  streamlit run app/app.py"""
+import html
 import os
 import re
 import sys
@@ -7,7 +8,6 @@ from fractions import Fraction
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-import pandas as pd
 import streamlit as st
 
 from db.database import connect, history, save_result, status_counts
@@ -118,6 +118,22 @@ table.mx .side{display:block;font-family:'Atkinson Hyperlegible',sans-serif;font
 .margin-note{border-left:4px solid var(--amber);padding:.2rem 0 .2rem .9rem;margin:.8rem 0;max-width:40em;}
 @media (max-width:640px){h1.hero{font-size:2.1rem}.tile{font-size:1.1rem;min-width:3rem}}
 @media (prefers-reduced-motion:reduce){.stButton button{transition:none}}
+
+/* ---- force readable colours even if the browser/Streamlit is in dark mode ---- */
+.stApp,.stApp p,.stApp li,.stApp label,.stApp span,.stApp h1,.stApp h2,.stApp h3,.stMarkdown,.stCaption,[data-testid="stCaptionContainer"]{color:var(--ink);}
+.stTextInput input,.stTextInput input::placeholder{color:var(--ink) !important;-webkit-text-fill-color:var(--ink) !important;caret-color:var(--teal);}
+.stTextInput input{font-weight:600;}
+.stTextInput div[data-baseweb="input"],.stTextInput div[data-baseweb="base-input"]{background:var(--paper) !important;}
+.stButton button,.stButton button p{color:var(--ink) !important;}
+.stTabs [data-baseweb="tab"] p{color:var(--ink) !important;font-weight:700;}
+.stTabs [aria-selected="true"] p{color:var(--paper) !important;}
+.tile,.tile sub,table.mx,table.mx th,table.mx td{color:var(--ink) !important;}
+table.mx td.neg{color:var(--coral) !important;}
+.verdict,.eq .op{color:var(--ink) !important;}
+table.mx.hist td{text-align:left;font-size:.9rem;}
+.histwrap{max-height:22rem;overflow:auto;border:2px solid var(--ink);border-radius:4px;background:var(--paper);}
+.histwrap table.mx{margin:0;width:100%;}
+.histwrap th{position:sticky;top:0;}
 '''
 
 # ---------------- Page ----------------
@@ -244,7 +260,14 @@ if res:
             for e in SAMPLE_REACTIONS:
                 save_result(con, balance(e))
             st.rerun()
-        rows = history(con)
-        df = pd.DataFrame(rows, columns=["#", "Reaction", "Result", "Balanced as", "When"])
-        st.dataframe(df, hide_index=True, use_container_width=True)
+        rows = history(con)[:60]
+        if not rows:
+            st.write("Nothing saved yet. Balance a reaction and it will show up here.")
+        else:
+            trs = "".join(
+                f"<tr><td>{r[0]}</td><td>{html.escape(r[1])}</td><td>{r[2]}</td>"
+                f"<td>{html.escape(r[3] or '-')}</td><td>{r[4]}</td></tr>" for r in rows)
+            st.markdown('<div class="histwrap"><table class="mx hist"><tr><th>#</th><th>Reaction</th>'
+                        f'<th>Result</th><th>Balanced as</th><th>When</th></tr>{trs}</table></div>',
+                        unsafe_allow_html=True)
         st.caption("Totals: " + ", ".join(f"{s} {c}" for s, c in status_counts(con)))
